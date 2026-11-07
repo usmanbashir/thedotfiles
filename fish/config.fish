@@ -137,6 +137,21 @@ function gv
     nvim $argv $files
 end
 
+# Like gv, but opens only untracked files (respecting .gitignore). They always
+# exist on disk, so no deleted-file filter is needed.
+function gvu
+    set -l root (git rev-parse --show-toplevel); or return
+    set -l files
+    for f in (git -C $root ls-files -z --others --exclude-standard | string split0)
+        set -a files "$root/$f"
+    end
+    if test (count $files) -eq 0
+        echo "gvu: no untracked files"
+        return 1
+    end
+    nvim $argv $files
+end
+
 alias gpl "git pull"
 alias gpf "gp --force"
 alias gph "git push heroku master"
