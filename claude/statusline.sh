@@ -95,6 +95,15 @@ if [ -n "$rl_five_raw" ] || [ -n "$rl_week_raw" ]; then
   fi
 fi
 
+# Append when the 5-hour window resets, as a dim local 24-hour clock. resets_at
+# is epoch seconds; jq formats it so this works with GNU and BSD date alike.
+# Claude Code re-runs the script at the reset itself, so the clock never shows
+# a time that has already passed.
+rl_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at | numbers | strflocaltime("%H:%M")')
+if [ -n "$rl_five_raw" ] && [ -n "$rl_reset" ]; then
+  rl_segment="${rl_segment}${DIM} ↻${rl_reset}${RESET}"
+fi
+
 # Join non-empty parts with middle-dot separator (avoids IFS array join bug)
 output=""
 for part in "$model" "$ctx_segment" "$cost_segment" "$dur_segment" "$rl_segment"; do

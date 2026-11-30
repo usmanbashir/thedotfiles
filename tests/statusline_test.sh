@@ -85,5 +85,27 @@ run_case "cost and duration still render" \
     '{"model":{"display_name":"Opus"},"context_window":{"used_percentage":42,"total_input_tokens":84231},"cost":{"total_cost_usd":1.5,"total_duration_ms":90000}}' \
     'Opus · ctx:42% (84k) · $1.50 · 1m 30s'
 
+# Rate limits: the 5-hour window's reset clock follows the pair, in local time
+# on a 24-hour clock. TZ is pinned so expectations don't depend on the host.
+export TZ=UTC
+RESET_AT=1738425600 # 2025-02-01 16:00:00 UTC
+
+# rl_json FIVE_PCT FIVE_RESET WEEK_PCT — model plus rate_limits. Pass null to
+# leave a field out, as Claude Code does before a window exists.
+rl_json() {
+    jq -cn --argjson f "$1" --argjson r "$2" --argjson w "$3" '
+        {model: {display_name: "Opus"}, rate_limits: (
+            (if $f != null then {five_hour: ({used_percentage: $f} + (if $r != null then {resets_at: $r} else {} end))} else {} end)
+          + (if $w != null then {seven_day: {used_percentage: $w, resets_at: 1738857600}} else {} end))}'
+}
+
+run_case "reset clock follows both windows" "$(rl_json 42 $RESET_AT 18)"   'Opus · rl:42%/18% ↻16:00'
+run_case "reset clock with 5h window only"  "$(rl_json 42 $RESET_AT null)" 'Opus · rl:42%/- ↻16:00'
+run_case "no clock without 5h resets_at"    "$(rl_json 42 null 18)"        'Opus · rl:42%/18%'
+run_case "no clock without 5h window"       "$(rl_json null null 18)"      'Opus · rl:-/18%'
+run_case "no clock if resets_at unparseable" "$(rl_json 42 '"soon"' 18)"   'Opus · rl:42%/18%'
+TZ=Asia/Riyadh run_case "reset clock uses local time" "$(rl_json 42 $RESET_AT 18)" 'Opus · rl:42%/18% ↻19:00'
+run_has "reset clock is dim" "$(rl_json 42 $RESET_AT 18)" $'\033[2;37m ↻16:00'
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
