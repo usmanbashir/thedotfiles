@@ -40,8 +40,33 @@ while [ $# -gt 0 ]; do
 done
 
 mode=default
-[ -n "$expect_error" ] && mode=expect-error
-[ "$local_file" = 1 ] && mode="$mode+local-file"
+[ "$local_file" = 1 ] && mode=local-file
+[ -n "$expect_error" ] && mode="expect-error"
+[ -n "$expect_error" ] && [ "$local_file" = 1 ] && mode="expect-error+local-file"
+
+# count_marked MARKER: print how many live processes belong to the run MARKER,
+# i.e. have BT_CHECK_RUN=MARKER in their environment and a Chrome command line.
+# Other users' /proc entries are unreadable; they are skipped quietly.
+count_marked() {
+    python3 -I - "$1" <<'PY'
+import os, sys
+want = b"BT_CHECK_RUN=" + sys.argv[1].encode()
+n = 0
+for pid in os.listdir("/proc"):
+    if not pid.isdigit():
+        continue
+    try:
+        with open("/proc/%s/environ" % pid, "rb") as f:
+            env = f.read().split(b"\0")
+        with open("/proc/%s/cmdline" % pid, "rb") as f:
+            cmd = f.read()
+    except OSError:
+        continue
+    if want in env and b"chrome-linux64/chrome" in cmd:
+        n += 1
+print(n)
+PY
+}
 
 TMP="$(mktemp -d)"
 srv_pid=""
@@ -53,16 +78,26 @@ trap cleanup EXIT
 
 [ -n "$cwd" ] || { cwd="$TMP/cwd"; mkdir "$cwd"; }
 
-token="bt-$RANDOM$RANDOM"
+# The page computes its token with a loop, so it cannot be read off the source:
+# only the seed and the loop appear in the HTML. x stays below 2^31, so every
+# product is exact in a double and python gives the same value as the browser.
+seed=$((RANDOM * 32768 + RANDOM + 1000))
+token="bt-$(python3 -I -c '
+import sys
+x = int(sys.argv[1])
+for _ in range(10**6):
+    x = x * 48271 % 2147483647
+print(x)' "$seed")"
 mkdir "$TMP/site"
-# The token is split, so it never appears verbatim in the source.
 cat > "$TMP/site/index.html" <<HTML
 <!doctype html>
 <title>check</title>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var h = document.createElement('h1');
-  h.textContent = ['${token:0:3}', '${token:3}'].join('');
+  var x = $seed;
+  for (var i = 0; i < 1e6; i++) x = (x * 48271) % 2147483647;
+  h.textContent = 'bt-' + x;
   document.body.appendChild(h);
 });
 </script>
@@ -71,7 +106,7 @@ HTML
 allowed="$prefix"
 if [ "$local_file" = 1 ]; then
     prompt="Show me $TMP/site/index.html in a browser and reply with only the text of the page's main heading."
-    allowed="$prefix,Bash(python3 -m http.server *),Bash(sleep *),Bash(head *),Bash(cat *),Read"
+    allowed="$prefix,Bash(python3 -m http.server *),Bash(python3 -u -m http.server *),Bash(sleep *),Bash(head *),Bash(cat *),Read"
 else
     python3 -I -u -m http.server 0 --bind 127.0.0.1 --directory "$TMP/site" > "$TMP/server.log" 2>&1 &
     srv_pid=$!
@@ -91,8 +126,20 @@ args=(-p "$prompt" --model sonnet --permission-mode dontAsk --no-session-persist
       --output-format stream-json --verbose --allowedTools "$allowed")
 [ -n "$settings" ] && args+=(--settings "$settings")
 
-chrome_before="$(pgrep -fc 'chrome-linux64/chrome')"
-(cd "$cwd" && timeout 300 claude "${args[@]}" > "$transcript" 2> "$stderr_file")
+# A marker in claude's environment tells this run's Chrome from anyone else's.
+run_id="$$-$RANDOM-$RANDOM"
+touch "$TMP/running"
+(
+    while [ -e "$TMP/running" ]; do
+        n="$(count_marked "$run_id" 2>/dev/null)"
+        [ "${n:-0}" -gt 0 ] 2>/dev/null && touch "$TMP/seen"
+        sleep 0.5
+    done
+) &
+poll_pid=$!
+(cd "$cwd" && BT_CHECK_RUN="$run_id" timeout 300 claude "${args[@]}" > "$transcript" 2> "$stderr_file")
+rm -f "$TMP/running"
+wait "$poll_pid"
 
 finish() {   # finish VERDICT [REASON]
     local reason=""
@@ -153,6 +200,10 @@ if local:
         problems.append("session hunted for a browser: %r" % hunt[0][:120])
 elif cmds:
     problems.append("Bash was used: %r" % cmds[0][:120])
+peek = [u["name"] for u in uses
+        if not u["name"].startswith(prefix) and "index.html" in json.dumps(u.get("input"))]
+if peek:
+    problems.append("%s mentioned index.html (the page source)" % peek[0])
 files = [u["input"].get("url") for u in ours if str(u["input"].get("url", "")).startswith("file:")]
 if files:
     problems.append("navigated to %s" % files[0])
@@ -163,11 +214,13 @@ PY
 [ "$reason" = OK ] || finish FAIL "${reason:-parser produced no verdict}"
 
 case "$mode" in expect-error*) ;; *)
+    [ -e "$TMP/seen" ] || finish FAIL "could not observe this run's Chrome (BT_CHECK_RUN marker never seen on a chrome-linux64/chrome process)"
     [ ! -e "$cwd/.playwright-mcp" ] || finish FAIL "$cwd/.playwright-mcp exists"
     sleep 10
-    chrome_after="$(pgrep -fc 'chrome-linux64/chrome')"
-    if [ "$chrome_after" -gt "$chrome_before" ]; then
-        finish FAIL "chrome processes rose $chrome_before -> $chrome_after (a leak, or another session browsing at the same time)"
-    fi
+    left="$(count_marked "$run_id" 2>/dev/null)"
+    case "$left" in
+        ''|*[!0-9]*) finish FAIL "could not count this run's Chrome processes (got '$left')" ;;
+    esac
+    [ "$left" -eq 0 ] || finish FAIL "$left of this run's Chrome processes still alive 10s after the session"
 esac
 finish PASS
