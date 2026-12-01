@@ -6,3 +6,6 @@ fish/themes/
 
 # Python bytecode cache (e.g. from the bin/*-stream TTS helpers)
 __pycache__/
+
+superpowers/
+.superpowers/
