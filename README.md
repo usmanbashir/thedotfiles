@@ -18,7 +18,7 @@ Bluefin/Fedora, macOS (Apple Silicon + Intel), and WSL/Windows Terminal, with
 | `tmux/` | tmux: `Ctrl-A` prefix, vim-style panes and copy mode, a custom status bar, tpm + tmux-resurrect, a fullscreen clock popup. |
 | `git/` | delta pager, `zdiff3` conflict style, fast-forward-only pulls (merged into your global git config). |
 | `bin/` | Small CLI tools (below). |
-| `claude/` | Claude Code status line. |
+| `claude/` | Claude Code status line; on Linux also the `agent-chrome` browser launcher, a Chrome DevTools MCP config and a browser note in `~/.claude/rules/`. |
 | `glow/`, `dicts/` | glow (markdown viewer) config and spell dictionaries. |
 
 ### bin tools
@@ -66,6 +66,27 @@ steps are skipped (you get the symlinks, not the tools).
 
 Afterwards, start a fresh fish session (`exec fish`) and, inside tmux, press
 `Ctrl-A I` once to let tpm fetch its plugins.
+
+### Claude Code browser tools (Linux)
+
+`setup.sh` links `agent-chrome` into `~/.local/bin`, renders the Chrome
+DevTools MCP config and links the browser note into `~/.claude/rules/`. The
+Playwright plugin is configured by hand: add these keys to the `env` object in
+`~/.claude/settings.json` (paths shown relative to `$HOME`):
+
+| Key | Value |
+|-----|-------|
+| `PLAYWRIGHT_MCP_EXECUTABLE_PATH` | `$HOME/.local/bin/agent-chrome` |
+| `PLAYWRIGHT_MCP_HEADLESS` | `true` |
+| `PLAYWRIGHT_MCP_ISOLATED` | `true` |
+| `PLAYWRIGHT_MCP_OUTPUT_DIR` | `$HOME/.cache/playwright-mcp` |
+| `PLAYWRIGHT_MCP_OUTPUT_MAX_SIZE` | `104857600` |
+| `CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS` | `1` |
+
+Use absolute paths in the file itself; JSON does not expand `$HOME`. Tests:
+`tests/agent_chrome_test.sh` (free, unit tests of the launcher) and
+`tests/browser_tools_check.sh <playwright|devtools>` (drives a real
+`claude -p` session, so each run is billed).
 
 ## License
 

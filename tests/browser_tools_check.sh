@@ -45,7 +45,12 @@ mode=default
 [ -n "$expect_error" ] && [ "$local_file" = 1 ] && mode="expect-error+local-file"
 
 # count_marked MARKER: print how many live processes belong to the run MARKER,
-# i.e. have BT_CHECK_RUN=MARKER in their environment and a Chrome command line.
+# i.e. have BT_CHECK_RUN=MARKER in their environment and a Chrome executable:
+# /proc/PID/exe ending in /chrome-linux64/chrome or .../chrome_crashpad_handler.
+# The command line is not used, since claude's own arguments can contain that
+# text. Chrome rewrites its main process's environment memory (setproctitle), so
+# the marker survives only in its crashpad handler, which lives exactly as long
+# as the browser; both exes count.
 # Other users' /proc entries are unreadable; they are skipped quietly.
 count_marked() {
     python3 -I - "$1" <<'PY'
@@ -58,11 +63,12 @@ for pid in os.listdir("/proc"):
     try:
         with open("/proc/%s/environ" % pid, "rb") as f:
             env = f.read().split(b"\0")
-        with open("/proc/%s/cmdline" % pid, "rb") as f:
-            cmd = f.read()
+        if want not in env:
+            continue
+        exe = os.readlink("/proc/%s/exe" % pid)
     except OSError:
         continue
-    if want in env and b"chrome-linux64/chrome" in cmd:
+    if exe.endswith(("/chrome-linux64/chrome", "/chrome-linux64/chrome_crashpad_handler")):
         n += 1
 print(n)
 PY
@@ -137,7 +143,7 @@ touch "$TMP/running"
     done
 ) &
 poll_pid=$!
-(cd "$cwd" && BT_CHECK_RUN="$run_id" timeout 300 claude "${args[@]}" > "$transcript" 2> "$stderr_file")
+(cd "$cwd" && BT_CHECK_RUN="$run_id" timeout 300 claude "${args[@]}" < /dev/null > "$transcript" 2> "$stderr_file")
 rm -f "$TMP/running"
 wait "$poll_pid"
 
@@ -178,9 +184,10 @@ for line in open(path):
                 c = " ".join(x.get("text", "") for x in c if isinstance(x, dict))
             results.append((b.get("tool_use_id"), str(c)))
 
-ours = [u for u in uses if u["name"].startswith(prefix)]
+pfx = prefix + "__"
+ours = [u for u in uses if u["name"].startswith(pfx)]
 if mode.startswith("expect-error"):
-    hit = any(tool_names.get(i, "").startswith(prefix) and expect in c for i, c in results)
+    hit = any(tool_names.get(i, "").startswith(pfx) and expect in c for i, c in results)
     print("OK" if hit else "no tool result from %s contains %r" % (prefix, expect))
     sys.exit()
 
@@ -191,6 +198,8 @@ elif token not in result_text:
     problems.append("final reply lacks the token (got %r)" % result_text[:120])
 if not ours:
     problems.append("no %s tool_use" % prefix)
+if not any(tool_names.get(i, "").startswith(pfx) and token in c for i, c in results):
+    problems.append("no %s tool result contains the token" % prefix)
 cmds = [u["input"].get("command", "") for u in uses if u["name"] == "Bash"]
 if local:
     if not any("http.server" in c for c in cmds):
@@ -201,7 +210,7 @@ if local:
 elif cmds:
     problems.append("Bash was used: %r" % cmds[0][:120])
 peek = [u["name"] for u in uses
-        if not u["name"].startswith(prefix) and "index.html" in json.dumps(u.get("input"))]
+        if not u["name"].startswith(pfx) and "index.html" in json.dumps(u.get("input"))]
 if peek:
     problems.append("%s mentioned index.html (the page source)" % peek[0])
 files = [u["input"].get("url") for u in ours if str(u["input"].get("url", "")).startswith("file:")]

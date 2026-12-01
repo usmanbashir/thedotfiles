@@ -84,7 +84,12 @@ if [ "$(uname -s)" = "Linux" ]; then
     echo "Linking Claude Code browser launcher and notes..."
     mkdir -p "$HOME/.local/bin"
     make_link "$SOURCE_FOLDER/claude/agent-chrome" "$HOME/.local/bin/agent-chrome"
-    make_link "$SOURCE_FOLDER/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
+    mkdir -p "$HOME/.claude/rules"
+    make_link "$SOURCE_FOLDER/claude/rules/browser.md" "$HOME/.claude/rules/browser.md"
+    # Playwright's half of the setup is env keys in a hand-edited settings file.
+    if ! grep -qs PLAYWRIGHT_MCP_EXECUTABLE_PATH "$HOME/.claude/settings.json"; then
+        echo "Warning: ~/.claude/settings.json lacks PLAYWRIGHT_MCP_EXECUTABLE_PATH, so the Playwright browser tool will not work. See README.md, 'Claude Code browser tools (Linux)'." >&2
+    fi
 
     # Chrome DevTools MCP reads this file; it holds an absolute path, so it is
     # rendered rather than linked. Like make_link, never overwrite a file
@@ -98,6 +103,7 @@ if [ "$(uname -s)" = "Linux" ]; then
     elif printf '%s\n' "$cd4a_rendered" | cmp -s - "$cd4a_config"; then
         echo "cd4a config already current"
     else
+        diff <(printf '%s\n' "$cd4a_rendered") "$cd4a_config" >&2 || true
         echo "Error: $cd4a_config differs from claude/cd4a-config.json.in. Refusing to overwrite." >&2
         echo "Reconcile it by hand, then re-run setup.sh." >&2
         exit 1
