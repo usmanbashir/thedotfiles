@@ -81,9 +81,10 @@ mkdir -p "$HOME/.claude"
 make_link "$SOURCE_FOLDER/claude/statusline.sh" "$HOME/.claude/statusline-command.sh"
 
 if [ "$(uname -s)" = "Linux" ]; then
-    echo "Linking Claude Code browser launcher..."
+    echo "Linking Claude Code browser launcher and notes..."
     mkdir -p "$HOME/.local/bin"
     make_link "$SOURCE_FOLDER/claude/agent-chrome" "$HOME/.local/bin/agent-chrome"
+    make_link "$SOURCE_FOLDER/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
 
     # Chrome DevTools MCP reads this file; it holds an absolute path, so it is
     # rendered rather than linked. Like make_link, never overwrite a file
