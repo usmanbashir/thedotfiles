@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run the newest Chrome for Testing in Playwright's cache.
+#
+# Bluefin has no /opt/google/chrome/chrome, where the Playwright and Chrome
+# DevTools plugins look for Chrome. Choosing the revision at launch, rather than
+# hardcoding a path, survives Playwright's cache clean-ups.
+set -euo pipefail
+
+root="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
+
+best=$(
+    for dir in "$root"/chromium-*; do
+        n="${dir##*/chromium-}"
+        case $n in '' | *[!0-9]*) continue ;; esac
+        chrome="$dir/chrome-linux64/chrome"
+        [ -f "$chrome" ] && [ -x "$chrome" ] || continue
+        echo "$n"
+    done | sort -n | tail -n 1
+)
+
+if [ -z "$best" ]; then
+    echo "agent-chrome: no Chrome for Testing under $root; run: npx playwright install chromium" >&2
+    exit 1
+fi
+
+exec "$root/chromium-$best/chrome-linux64/chrome" "$@"

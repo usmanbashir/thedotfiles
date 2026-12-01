@@ -80,6 +80,12 @@ echo "Linking Claude Code statusline..."
 mkdir -p "$HOME/.claude"
 make_link "$SOURCE_FOLDER/claude/statusline.sh" "$HOME/.claude/statusline-command.sh"
 
+if [ "$(uname -s)" = "Linux" ]; then
+    echo "Linking Claude Code browser launcher..."
+    mkdir -p "$HOME/.local/bin"
+    make_link "$SOURCE_FOLDER/claude/agent-chrome" "$HOME/.local/bin/agent-chrome"
+fi
+
 echo "Configuring git delta..."
 if command -v brew >/dev/null 2>&1; then
     if ! brew list git-delta >/dev/null 2>&1; then
