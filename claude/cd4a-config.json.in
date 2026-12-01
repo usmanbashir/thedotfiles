@@ -1,0 +1,7 @@
+{
+  "executablePath": "@HOME@/.local/bin/agent-chrome",
+  "headless": true,
+  "isolated": true,
+  "usageStatistics": false,
+  "performanceCrux": false
+}

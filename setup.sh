@@ -84,6 +84,23 @@ if [ "$(uname -s)" = "Linux" ]; then
     echo "Linking Claude Code browser launcher..."
     mkdir -p "$HOME/.local/bin"
     make_link "$SOURCE_FOLDER/claude/agent-chrome" "$HOME/.local/bin/agent-chrome"
+
+    # Chrome DevTools MCP reads this file; it holds an absolute path, so it is
+    # rendered rather than linked. Like make_link, never overwrite a file
+    # that differs.
+    echo "Writing Chrome DevTools MCP config..."
+    cd4a_config="${XDG_CONFIG_HOME:-$HOME/.config}/cd4a/config.json"
+    cd4a_rendered="$(sed "s|@HOME@|$HOME|g" "$SOURCE_FOLDER/claude/cd4a-config.json.in")"
+    if [ ! -e "$cd4a_config" ]; then
+        mkdir -p "$(dirname "$cd4a_config")"
+        printf '%s\n' "$cd4a_rendered" > "$cd4a_config"
+    elif printf '%s\n' "$cd4a_rendered" | cmp -s - "$cd4a_config"; then
+        echo "cd4a config already current"
+    else
+        echo "Error: $cd4a_config differs from claude/cd4a-config.json.in. Refusing to overwrite." >&2
+        echo "Reconcile it by hand, then re-run setup.sh." >&2
+        exit 1
+    fi
 fi
 
 echo "Configuring git delta..."
