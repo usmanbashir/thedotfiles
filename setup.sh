@@ -80,6 +80,14 @@ echo "Linking Claude Code statusline..."
 mkdir -p "$HOME/.claude"
 make_link "$SOURCE_FOLDER/claude/statusline.sh" "$HOME/.claude/statusline-command.sh"
 
+echo "Linking Claude Code tmux state hook..."
+mkdir -p "$HOME/.claude/hooks"
+make_link "$SOURCE_FOLDER/claude/tmux-agent-state.sh" "$HOME/.claude/hooks/tmux-agent-state.sh"
+# Like Playwright's env keys, its hook entries live in the hand-edited settings file.
+if ! grep -qs tmux-agent-state.sh "$HOME/.claude/settings.json"; then
+    echo "Warning: ~/.claude/settings.json does not run tmux-agent-state.sh, so tmux windows will not show Claude Code's state. See README.md, 'Claude Code state in tmux'." >&2
+fi
+
 if [ "$(uname -s)" = "Linux" ]; then
     echo "Linking Claude Code browser launcher and notes..."
     mkdir -p "$HOME/.local/bin"

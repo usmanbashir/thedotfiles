@@ -15,10 +15,10 @@ Bluefin/Fedora, macOS (Apple Silicon + Intel), and WSL/Windows Terminal, with
 |------|------------|
 | `fish/` | Fish shell: aliases, git helper functions, vi mode, [starship](https://starship.rs) prompt, [zoxide](https://github.com/ajeetdsouza/zoxide), fzf, eza/bat. Plugins via Fisher. |
 | `nvim/` | Neovim: lazy.nvim, Mason LSP, Telescope, completion, gitsigns, Tokyo Night. |
-| `tmux/` | tmux: `Ctrl-A` prefix, vim-style panes and copy mode, a custom status bar, tpm + tmux-resurrect, a fullscreen clock popup. |
+| `tmux/` | tmux: `Ctrl-A` prefix, vim-style panes and copy mode, a custom status bar that names Claude Code windows after their conversation and shows their state, tpm + tmux-resurrect, a fullscreen clock popup. |
 | `git/` | delta pager, `zdiff3` conflict style, fast-forward-only pulls (merged into your global git config). |
 | `bin/` | Small CLI tools (below). |
-| `claude/` | Claude Code status line; on Linux also the `agent-chrome` browser launcher, a Chrome DevTools MCP config and a browser note in `~/.claude/rules/`. |
+| `claude/` | Claude Code status line and a hook that reports each session's state to tmux; on Linux also the `agent-chrome` browser launcher, a Chrome DevTools MCP config and a browser note in `~/.claude/rules/`. |
 | `glow/`, `dicts/` | glow (markdown viewer) config and spell dictionaries. |
 
 ### bin tools
@@ -50,8 +50,8 @@ deleting the repo breaks them.
 
 `setup.sh` is idempotent and safe to re-run. It:
 
-- symlinks the configs into `~/.config` (plus the Claude status line into
-  `~/.claude` and the `bin/` scripts into `~/.local/bin`);
+- symlinks the configs into `~/.config` (plus the Claude status line and tmux
+  state hook into `~/.claude` and the `bin/` scripts into `~/.local/bin`);
 - bootstraps tmux's plugin manager (tpm) and fish's (Fisher);
 - **adds an include line to your global `~/.gitconfig`** so the git settings apply;
 - **installs tools via Homebrew**, including
@@ -87,6 +87,26 @@ Use absolute paths in the file itself; JSON does not expand `$HOME`. Tests:
 `tests/agent_chrome_test.sh` (free, unit tests of the launcher) and
 `tests/browser_tools_check.sh <playwright|devtools>` (drives a real
 `claude -p` session, so each run is billed).
+
+### Claude Code state in tmux
+
+A tmux window running Claude Code is named after its conversation, and its tab
+shows what Claude is doing: `⋯` working, `●` needs you (a permission prompt, a
+question, or an MCP server asking for input), `✓` finished, cleared once you
+have been in the window. `setup.sh` links `claude/tmux-agent-state.sh` into
+`~/.claude/hooks/`; the hooks that run it are added by hand to
+`~/.claude/settings.json`. Append this group to the array of each of
+`UserPromptSubmit`, `Elicitation`, `ElicitationResult`, `Stop`, `StopFailure`,
+`Interrupt` and `SessionEnd`, keeping any groups already there:
+
+```json
+{ "hooks": [ { "type": "command", "command": "sh \"$HOME/.claude/hooks/tmux-agent-state.sh\"", "timeout": 5 } ] }
+```
+
+and the same group with `"matcher": "*"` added to `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure` and `PermissionRequest`. A hook command runs in a shell,
+so `$HOME` works here. The script needs `jq` and does nothing outside tmux.
+Tests: `tests/tmux_agent_state_test.sh` (free; uses a private tmux server).
 
 ## License
 
