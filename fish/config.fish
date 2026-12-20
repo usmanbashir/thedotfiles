@@ -344,3 +344,12 @@ fish_add_path $HOME/.local/bin
 # bun
 set -gx BUN_INSTALL "$HOME/.bun"
 fish_add_path $BUN_INSTALL/bin
+
+# Rust, from Homebrew's rustup. It's keg-only, so brew doesn't put cargo and rustc
+# on PATH. Without RUSTUP_HOME, rustup downloads a second toolchain into ~/.rustup.
+# --path keeps the PATH change in this shell, so it never applies without RUSTUP_HOME.
+if test -d /home/linuxbrew/.linuxbrew/opt/rustup/bin
+    set -gx RUSTUP_HOME /home/linuxbrew/.linuxbrew/var/rustup
+    set -gx CARGO_HOME /home/linuxbrew/.linuxbrew/var/cargo
+    fish_add_path --path /home/linuxbrew/.linuxbrew/opt/rustup/bin
+end
