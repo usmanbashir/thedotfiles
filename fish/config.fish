@@ -173,10 +173,35 @@ alias d domainis
 # Roll the dice
 alias rr 'curl -s -L https://raw.githubusercontent.com/keroserene/rickrollrc/master/roll.sh | bash'
 
-# Play ~/Videos/Screensavers as a screensaver: fullscreen, shuffled, looping, muted.
-# VLC keeps the screen on while it plays, so the session does not auto-lock.
-if type -q flatpak
-    alias screensaver 'flatpak run org.videolan.VLC --fullscreen --loop --random --no-audio --no-video-title-show ~/Videos/Screensavers'
+# Play the Screensavers folder in VLC as a screensaver: fullscreen, shuffled,
+# looping, muted. The folder lives in ~/Videos on Linux, ~/Movies on macOS and the
+# Windows Videos folder under WSL, which runs Windows' own VLC. VLC keeps the
+# screen on while it plays, so the session does not auto-lock. Extra args go to VLC.
+function screensaver
+    set -l vlc flatpak run org.videolan.VLC
+    set -l dir ~/Videos/Screensavers
+    set -l target $dir
+    if set -q WSL_DISTRO_NAME
+        # Ask Windows where Videos is, since OneDrive or the user can move it. VLC
+        # needs the Windows path; the test below needs the Linux one.
+        set vlc '/mnt/c/Program Files/VideoLAN/VLC/vlc.exe'
+        set -l videos (powershell.exe -NoProfile -Command '[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Environment]::GetFolderPath([Environment+SpecialFolder]::MyVideos)' | string trim)
+        set target "$videos\\Screensavers"
+        set dir (wslpath -u $target)
+    else if test (uname) = Darwin
+        set vlc /Applications/VLC.app/Contents/MacOS/VLC
+        set dir ~/Movies/Screensavers
+        set target $dir
+    end
+    if not type -q $vlc[1]
+        echo "screensaver: VLC not found, looked for $vlc[1]"
+        return 1
+    end
+    if not test -d "$dir"
+        echo "screensaver: put some videos in $target first"
+        return 1
+    end
+    $vlc --fullscreen --loop --random --no-audio --no-video-title-show $argv $target
 end
 
 # alias ls='eza -la --group-directories-first'
