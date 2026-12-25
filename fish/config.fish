@@ -173,6 +173,12 @@ alias d domainis
 # Roll the dice
 alias rr 'curl -s -L https://raw.githubusercontent.com/keroserene/rickrollrc/master/roll.sh | bash'
 
+# Play ~/Videos/Screensavers as a screensaver: fullscreen, shuffled, looping, muted.
+# VLC keeps the screen on while it plays, so the session does not auto-lock.
+if type -q flatpak
+    alias screensaver 'flatpak run org.videolan.VLC --fullscreen --loop --random --no-audio --no-video-title-show ~/Videos/Screensavers'
+end
+
 # alias ls='eza -la --group-directories-first'
 # alias ll='eza -lah --git'
 # alias rg='rg --vimgrep'
