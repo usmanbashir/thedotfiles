@@ -204,6 +204,54 @@ function screensaver
     $vlc --fullscreen --loop --random --no-audio --no-video-title-show $argv $target
 end
 
+# Switch the laptop's power mode: `pm` opens a menu, `pm performance` goes straight
+# to one. Linux only. Talks to the power mode service over D-Bus because Bluefin runs
+# TuneD, which provides that service but not the usual powerprofilesctl command.
+set -g __pm_bus org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+
+function __pm_modes
+    type -q busctl; or return
+    busctl --system --json=short get-property $__pm_bus Profiles 2>/dev/null | string match -rag '"Profile":\{"type":"s","data":"([^"]+)"'
+end
+
+function __pm_current
+    busctl --system --json=short get-property $__pm_bus ActiveProfile 2>/dev/null | string match -rg '"data":"([^"]+)"'
+end
+
+function pm --argument mode
+    set -l modes (__pm_modes)
+    if test -z "$modes"
+        echo "pm: not supported here, no Linux power mode service found"
+        return 1
+    end
+    if test -z "$mode"
+        if not type -q gum
+            echo "pm: on "(__pm_current)", switch with: pm "(string join '|' $modes)
+            return
+        end
+        set mode (gum choose --header "Power mode" --selected=(__pm_current) $modes); or return
+    end
+    if not contains -- $mode $modes
+        echo "pm: no mode called $mode, pick one of: $modes"
+        return 1
+    end
+
+    # The desktop and tmux panes may switch without a password. A plain SSH shell
+    # is refused, so fall back to sudo there.
+    set -l switch busctl --system set-property $__pm_bus ActiveProfile s $mode
+    set -l error ($switch 2>&1)
+    if test $status -ne 0
+        if not string match -qi '*unauthorized*' -- $error
+            echo "pm: $error"
+            return 1
+        end
+        sudo $switch; or return
+    end
+    echo "Power mode: "(__pm_current)
+end
+complete -c pm -f
+complete -c pm -n 'test (count (commandline -opc)) -eq 1' -a '(__pm_modes)'
+
 # alias ls='eza -la --group-directories-first'
 # alias ll='eza -lah --git'
 # alias rg='rg --vimgrep'
