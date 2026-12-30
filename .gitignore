@@ -9,3 +9,6 @@ __pycache__/
 
 superpowers/
 .superpowers/
+
+# Rules that name private paths; see claude/rules/private-folders.example.md
+claude/rules/*.local.md

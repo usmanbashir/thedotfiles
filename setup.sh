@@ -88,6 +88,15 @@ if ! grep -qs tmux-agent-state.sh "$HOME/.claude/settings.json"; then
     echo "Warning: ~/.claude/settings.json does not run tmux-agent-state.sh, so tmux windows will not show Claude Code's state. See README.md, 'Claude Code state in tmux'." >&2
 fi
 
+echo "Linking Claude Code rules..."
+mkdir -p "$HOME/.claude/rules"
+# The real paths stay out of this public repo, in a file git ignores.
+if [ -f "$SOURCE_FOLDER/claude/rules/private-folders.local.md" ]; then
+    make_link "$SOURCE_FOLDER/claude/rules/private-folders.local.md" "$HOME/.claude/rules/private-folders.md"
+elif [ ! -e "$HOME/.claude/rules/private-folders.md" ]; then
+    echo "Warning: claude/rules/private-folders.local.md is missing, so no rule keeps Claude Code out of private folders. See README.md, 'Private folders'." >&2
+fi
+
 if [ "$(uname -s)" = "Linux" ]; then
     echo "Linking Claude Code browser launcher and notes..."
     mkdir -p "$HOME/.local/bin"

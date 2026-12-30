@@ -18,7 +18,7 @@ Bluefin/Fedora, macOS (Apple Silicon + Intel), and WSL/Windows Terminal, with
 | `tmux/` | tmux: `Ctrl-A` prefix, vim-style panes and copy mode, a custom status bar that names Claude Code windows after their conversation and shows their state, tpm + tmux-resurrect, a fullscreen clock popup. |
 | `git/` | delta pager, `zdiff3` conflict style, fast-forward-only pulls (merged into your global git config). |
 | `bin/` | Small CLI tools (below). |
-| `claude/` | Claude Code status line and a hook that reports each session's state to tmux; on Linux also the `agent-chrome` browser launcher, a Chrome DevTools MCP config and a browser note in `~/.claude/rules/`. |
+| `claude/` | Claude Code status line, a hook that reports each session's state to tmux, and a template for a rule that keeps agents out of private folders; on Linux also the `agent-chrome` browser launcher, a Chrome DevTools MCP config and a browser note in `~/.claude/rules/`. |
 | `glow/`, `dicts/` | glow (markdown viewer) config and spell dictionaries. |
 
 ### bin tools
@@ -87,6 +87,15 @@ Use absolute paths in the file itself; JSON does not expand `$HOME`. Tests:
 `tests/agent_chrome_test.sh` (free, unit tests of the launcher) and
 `tests/browser_tools_check.sh <playwright|devtools>` (drives a real
 `claude -p` session, so each run is billed).
+
+### Private folders
+
+To tell Claude Code to stay out of certain folders, copy
+`claude/rules/private-folders.example.md` to `private-folders.local.md` beside
+it, put your own paths in and run `setup.sh`, which links it into
+`~/.claude/rules/`. Git ignores `*.local.md` there, so the paths never reach
+this repo; copy the file to each machine by hand. A rule is an instruction, not
+a lock: `permissions.deny` in `~/.claude/settings.json` is the enforced version.
 
 ### Claude Code state in tmux
 
