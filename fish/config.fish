@@ -55,6 +55,8 @@ alias t 'tldr'
 
 alias tls 'tmux list-sessions'
 
+# alias t3='T3CODE_HOME=~/.t3 node "$(ls -d ~/.t3/runtime/versions/*/ | sort -V | tail -1)node_modules/t3/dist/bin.mjs"'
+
 # Git Shortcuts
 alias g git
 alias gs "git status"
@@ -432,3 +434,7 @@ if test -d /home/linuxbrew/.linuxbrew/opt/rustup/bin
     set -gx CARGO_HOME /home/linuxbrew/.linuxbrew/var/cargo
     fish_add_path --path /home/linuxbrew/.linuxbrew/opt/rustup/bin
 end
+
+
+# Added by Antigravity CLI installer
+set -gx PATH "/var/home/usman/.local/bin" $PATH
