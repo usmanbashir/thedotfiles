@@ -18,7 +18,7 @@ Bluefin/Fedora, macOS (Apple Silicon + Intel), and WSL/Windows Terminal, with
 | `tmux/` | tmux: `Ctrl-A` prefix, vim-style panes and copy mode, a custom status bar that names Claude Code windows after their conversation and shows their state, tpm + tmux-resurrect, a fullscreen clock popup. |
 | `git/` | delta pager, `zdiff3` conflict style, fast-forward-only pulls (merged into your global git config). |
 | `bin/` | Small CLI tools (below). |
-| `claude/` | Claude Code status line, a hook that reports each session's state to tmux, and a template for a rule that keeps agents out of private folders; on Linux also the `agent-chrome` browser launcher, a Chrome DevTools MCP config and a browser note in `~/.claude/rules/`. |
+| `claude/` | Claude Code status line, a hook that reports each session's state to tmux, a mod that hides secrets from Claude, and a template for a rule that keeps agents out of private folders; on Linux also the `agent-chrome` browser launcher, a Chrome DevTools MCP config and a browser note in `~/.claude/rules/`. |
 | `glow/`, `dicts/` | glow (markdown viewer) config and spell dictionaries. |
 
 ### bin tools
@@ -116,6 +116,33 @@ and the same group with `"matcher": "*"` added to `PreToolUse`, `PostToolUse`,
 `PostToolUseFailure` and `PermissionRequest`. A hook command runs in a shell,
 so `$HOME` works here. The script needs `jq` and does nothing outside tmux.
 Tests: `tests/tmux_agent_state_test.sh` (free; uses a private tmux server).
+
+### Secrets hidden from Claude
+
+`claude/mods/hide-secrets` is a Claude Code mod. It hides private keys, tokens
+and passwords in what tools print, before Claude reads it and before the
+session is saved, and leaves `[hidden: …]` in their place. It covers commands
+that fail, file reads and subagents, and it refuses a Write or an Edit that
+would put a marker over the real value. `setup.sh` links it into
+`~/.claude/skills/`, where every new session loads it.
+
+It knows private keys by their first or last line, tokens by their shape
+(GitHub, Anthropic, OpenAI, Tailscale, AWS-style named keys and others), and
+the rest by name: `DB_PASSWORD=…`, `api_key: …`, `user:password@host`. It's a
+safety net, and these get through:
+
+- the middle of a key, with neither its first nor its last line;
+- a secret with no known shape and no telling name, such as a bare password;
+- what is on disk already: a long output that Claude Code saved to a file, and
+  its record of queued messages.
+
+If it hides something ordinary, the rules are in `hooks/hide.ts`. To turn it
+off, delete the link. After a Claude Code update, run the check, because a mod
+that no longer loads says nothing:
+
+- `claude plugin test claude/mods/hide-secrets`: free.
+- `tests/hide_secrets_check.sh`: a real `claude -p` session with a made-up key,
+  so each run is billed.
 
 ## License
 

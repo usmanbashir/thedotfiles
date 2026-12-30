@@ -1,0 +1,5 @@
+{
+  "name": "hide-secrets",
+  "version": "0.1.0",
+  "description": "Hides private keys, tokens and passwords in tool output before Claude reads it"
+}

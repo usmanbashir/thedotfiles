@@ -97,6 +97,10 @@ elif [ ! -e "$HOME/.claude/rules/private-folders.md" ]; then
     echo "Warning: claude/rules/private-folders.local.md is missing, so no rule keeps Claude Code out of private folders. See README.md, 'Private folders'." >&2
 fi
 
+echo "Linking the Claude Code mod that hides secrets..."
+mkdir -p "$HOME/.claude/skills"
+make_link "$SOURCE_FOLDER/claude/mods/hide-secrets" "$HOME/.claude/skills/hide-secrets"
+
 if [ "$(uname -s)" = "Linux" ]; then
     echo "Linking Claude Code browser launcher and notes..."
     mkdir -p "$HOME/.local/bin"
