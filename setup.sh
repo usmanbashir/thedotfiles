@@ -91,8 +91,19 @@ fi
 echo "Linking Claude Code rules..."
 mkdir -p "$HOME/.claude/rules"
 # The real paths stay out of this public repo, in a file git ignores.
-if [ -f "$SOURCE_FOLDER/claude/rules/private-folders.local.md" ]; then
-    make_link "$SOURCE_FOLDER/claude/rules/private-folders.local.md" "$HOME/.claude/rules/private-folders.md"
+private_rule="$SOURCE_FOLDER/claude/rules/private-folders.local.md"
+if [ -f "$private_rule" ]; then
+    make_link "$private_rule" "$HOME/.claude/rules/private-folders.md"
+    # Codex and Antigravity each read one global AGENTS.md. It may already hold
+    # other instructions, so leave any other file or link alone.
+    for agents_md in "$HOME/.codex/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
+        [ -d "$(dirname "$agents_md")" ] || continue
+        if [ -e "$agents_md" ] && ! [ "$agents_md" -ef "$private_rule" ]; then
+            echo "Warning: $agents_md already exists, so the private folders rule was not linked there. Add it by hand." >&2
+        else
+            make_link "$private_rule" "$agents_md"
+        fi
+    done
 elif [ ! -e "$HOME/.claude/rules/private-folders.md" ]; then
     echo "Warning: claude/rules/private-folders.local.md is missing, so no rule keeps Claude Code out of private folders. See README.md, 'Private folders'." >&2
 fi

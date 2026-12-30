@@ -97,6 +97,12 @@ it, put your own paths in and run `setup.sh`, which links it into
 this repo; copy the file to each machine by hand. A rule is an instruction, not
 a lock: `permissions.deny` in `~/.claude/settings.json` is the enforced version.
 
+If `~/.codex` or `~/.gemini` exists, `setup.sh` also links the rule there as
+`AGENTS.md`, for Codex and Antigravity, unless you already have one. For
+OpenCode, add `"instructions": ["~/.claude/rules/private-folders.md"]` to
+`~/.config/opencode/opencode.jsonc`. Each has its own enforced version too:
+`[permissions]` in Codex's `config.toml`, `permissions` in the other two.
+
 ### Claude Code state in tmux
 
 A tmux window running Claude Code is named after its conversation, and its tab
